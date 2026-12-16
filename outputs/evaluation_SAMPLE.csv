@@ -1,0 +1,5 @@
+method,tp,fp,fn,tn,alerts,precision,recall,false_alarm_rate,peak_false_alarms,sunday_false_alarms
+robust_mad_ewma,62,8,43,577,70,0.8857,0.5905,0.0137,0,0
+mean_2sd,24,22,81,563,46,0.5217,0.2286,0.0376,0,6
+mean_3sd,10,0,95,585,10,1.0,0.0952,0.0,0,0
+fixed_20pct,55,147,50,438,202,0.2723,0.5238,0.2513,22,37

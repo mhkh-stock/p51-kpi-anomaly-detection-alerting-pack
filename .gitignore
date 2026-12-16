@@ -1,0 +1,5 @@
+# Generated locally, rebuildable from scripts -- not stored in the repo
+data/processed/*.db
+outputs/.recalc/
+__pycache__/
+*.pyc

@@ -1,0 +1,10 @@
+# Pinned versions, verified on Python 3.12 with the build venv.
+# Detectors are numpy + standard library; openpyxl builds the
+# workbook, matplotlib the charts, reportlab the PDF.
+openpyxl==3.1.2
+reportlab==5.0.1
+matplotlib==3.8.4
+numpy==1.26.4
+# LibreOffice (soffice) is used by src/recalc.py to recalculate
+# workbook formulas for src/checks.py; it is a system tool, not a
+# pip package.

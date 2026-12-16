@@ -1,0 +1,185 @@
+{
+  "business": "Sargodha General Wholesale",
+  "sample": true,
+  "seed": 51,
+  "period": [
+    "2026-06-01",
+    "2026-11-27"
+  ],
+  "days": 180,
+  "warmup_days": 42,
+  "scored_kpi_days": 690,
+  "planted_events": 7,
+  "labelled_anomaly_kpi_days": 105,
+  "thresholds": {
+    "z_warn": 3.0,
+    "z_crit": 5.0,
+    "ewma_warn": 1.6,
+    "ewma_crit": 2.4,
+    "ewma_lambda": 0.3,
+    "train_win": 84,
+    "scale_win": 56
+  },
+  "methods": {
+    "robust_mad_ewma": {
+      "tp": 62,
+      "fp": 8,
+      "fn": 43,
+      "tn": 577,
+      "alerts": 70,
+      "precision": 0.8857,
+      "recall": 0.5905,
+      "false_alarm_rate": 0.0137,
+      "peak_false_alarms": 0,
+      "sunday_false_alarms": 0
+    },
+    "mean_2sd": {
+      "tp": 24,
+      "fp": 22,
+      "fn": 81,
+      "tn": 563,
+      "alerts": 46,
+      "precision": 0.5217,
+      "recall": 0.2286,
+      "false_alarm_rate": 0.0376,
+      "peak_false_alarms": 0,
+      "sunday_false_alarms": 6
+    },
+    "mean_3sd": {
+      "tp": 10,
+      "fp": 0,
+      "fn": 95,
+      "tn": 585,
+      "alerts": 10,
+      "precision": 1.0,
+      "recall": 0.0952,
+      "false_alarm_rate": 0.0,
+      "peak_false_alarms": 0,
+      "sunday_false_alarms": 0
+    },
+    "fixed_20pct": {
+      "tp": 55,
+      "fp": 147,
+      "fn": 50,
+      "tn": 438,
+      "alerts": 202,
+      "precision": 0.2723,
+      "recall": 0.5238,
+      "false_alarm_rate": 0.2513,
+      "peak_false_alarms": 22,
+      "sunday_false_alarms": 37
+    }
+  },
+  "alerts_total": 70,
+  "alerts_by_severity": {
+    "warning": 51,
+    "critical": 19
+  },
+  "incidents": 19,
+  "alerts_by_kpi": {
+    "revenue_pkr": 7,
+    "orders": 3,
+    "aov_pkr": 11,
+    "returns_rate_pct": 31,
+    "gross_margin_pct": 18
+  },
+  "events": [
+    {
+      "event_id": "E1",
+      "event_type": "spike",
+      "kpis": "orders;revenue_pkr",
+      "start_date": "2026-07-16",
+      "label_end_date": "2026-07-16",
+      "magnitude": "orders x1.65",
+      "detected": true,
+      "first_alert_date": "2026-07-16",
+      "detection_delay_days": 0,
+      "alert_days_in_window": 1
+    },
+    {
+      "event_id": "E2",
+      "event_type": "single_day_dip",
+      "kpis": "gross_margin_pct",
+      "start_date": "2026-07-23",
+      "label_end_date": "2026-07-23",
+      "magnitude": "margin -4.0pp",
+      "detected": true,
+      "first_alert_date": "2026-07-23",
+      "detection_delay_days": 0,
+      "alert_days_in_window": 1
+    },
+    {
+      "event_id": "E3",
+      "event_type": "spike",
+      "kpis": "returns_rate_pct",
+      "start_date": "2026-08-02",
+      "label_end_date": "2026-08-02",
+      "magnitude": "returns +4.0pp",
+      "detected": true,
+      "first_alert_date": "2026-08-02",
+      "detection_delay_days": 0,
+      "alert_days_in_window": 1
+    },
+    {
+      "event_id": "E4",
+      "event_type": "drop_outage",
+      "kpis": "orders;revenue_pkr",
+      "start_date": "2026-08-18",
+      "label_end_date": "2026-08-18",
+      "magnitude": "orders x0.35",
+      "detected": true,
+      "first_alert_date": "2026-08-18",
+      "detection_delay_days": 0,
+      "alert_days_in_window": 1
+    },
+    {
+      "event_id": "E5",
+      "event_type": "variance_increase",
+      "kpis": "aov_pkr;revenue_pkr",
+      "start_date": "2026-09-04",
+      "label_end_date": "2026-09-24",
+      "magnitude": "AOV noise sigma 4% -> ~13.6%",
+      "detected": true,
+      "first_alert_date": "2026-09-08",
+      "detection_delay_days": 4,
+      "alert_days_in_window": 9
+    },
+    {
+      "event_id": "E6",
+      "event_type": "level_shift",
+      "kpis": "gross_margin_pct",
+      "start_date": "2026-09-19",
+      "label_end_date": "2026-10-09",
+      "magnitude": "margin -3.0pp",
+      "detected": true,
+      "first_alert_date": "2026-09-19",
+      "detection_delay_days": 0,
+      "alert_days_in_window": 17
+    },
+    {
+      "event_id": "E7",
+      "event_type": "slow_drift",
+      "kpis": "returns_rate_pct",
+      "start_date": "2026-10-09",
+      "label_end_date": "2026-11-13",
+      "magnitude": "returns +0.08pp/day x30d",
+      "detected": true,
+      "first_alert_date": "2026-10-15",
+      "detection_delay_days": 6,
+      "alert_days_in_window": 25
+    }
+  ],
+  "events_detected": 7,
+  "seasonal_peak_days_scored": 12,
+  "seasonal_peak_revenue_orders_alerts": 0,
+  "kpi_means": {
+    "revenue_pkr": 4431227.94,
+    "orders": 229.51,
+    "aov_pkr": 19274.58,
+    "returns_rate_pct": 2.73,
+    "gross_margin_pct": 17.31
+  },
+  "total_revenue_pkr": 797621030,
+  "total_orders": 41312,
+  "note": "SAMPLE fictional business; simulated alerts only, no email/Slack sent."
+}

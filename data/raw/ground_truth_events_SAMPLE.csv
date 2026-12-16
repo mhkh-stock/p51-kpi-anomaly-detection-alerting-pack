@@ -1,0 +1,8 @@
+event_id,event_type,kpis,start_date,label_end_date,magnitude,description,note
+E1,spike,orders;revenue_pkr,2026-07-16,2026-07-16,orders x1.65,One bulk institutional order,SAMPLE planted ground truth
+E2,single_day_dip,gross_margin_pct,2026-07-23,2026-07-23,margin -4.0pp,Unapproved discount day,SAMPLE planted ground truth
+E3,spike,returns_rate_pct,2026-08-02,2026-08-02,returns +4.0pp,Bad batch returned by retailers,SAMPLE planted ground truth
+E4,drop_outage,orders;revenue_pkr,2026-08-18,2026-08-18,orders x0.35,Shutter / ordering-system outage day,SAMPLE planted ground truth
+E5,variance_increase,aov_pkr;revenue_pkr,2026-09-04,2026-09-24,AOV noise sigma 4% -> ~13.6%,Order mix turns erratic (mixed bulk/retail),SAMPLE planted ground truth
+E6,level_shift,gross_margin_pct,2026-09-19,2026-10-09,margin -3.0pp,"Supplier price rise, permanent (label = 21d onset window)",SAMPLE planted ground truth
+E7,slow_drift,returns_rate_pct,2026-10-09,2026-11-13,returns +0.08pp/day x30d,Slow quality slide (label = drift + 6d adaptation),SAMPLE planted ground truth
