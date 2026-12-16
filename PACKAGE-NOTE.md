@@ -32,7 +32,9 @@ fixed ±20% rule. One more honest limit, stated in the repo:
 alerts in the sample are simulated log rows; no email/Slack/
 WhatsApp was sent. Wiring a real channel is part of a paid
 deployment, and thresholds are always re-tuned on the client's
-own history before go-live.
+own history before go-live (the sample precision/recall is
+in-sample: thresholds were selected on the same sample they are
+scored on).
 
 ## Tiers (Hashir's band)
 

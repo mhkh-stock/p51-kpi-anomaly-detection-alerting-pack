@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Build outputs/anomaly_workbook_SAMPLE.xlsx (P51).
 
-Sheets: ReadMe, Dashboard (live COUNTIFS/SUMIFS/AVERAGE formulas
-over Alert_Log + Daily_KPI), Daily_KPI (180 days + scores, live
-z-rule flag + alert-day flag formulas), Alert_Log (70 simulated
-alerts), Evaluation (counts + live precision/recall formulas),
-Thresholds (the recommended alert rules), Runbook, Method.
-Formulas are plain SUM/COUNTIFS/SUMIFS/AVERAGE/IF -- no
-post-2007 functions -- so Excel and LibreOffice calculate them
-identically (src/recalc.py + src/checks.py prove the values).
+Sheets: ReadMe, Dashboard (live formulas over Alert_Log +
+Daily_KPI), Daily_KPI (days + scores, live z-rule flag +
+alert-day flag formulas), Alert_Log (simulated alerts),
+Evaluation (counts + live precision/recall formulas; unscored
+client runs say so plainly), Thresholds, Runbook, Method.
+Formulas use WHOLE-COLUMN ranges, so rows appended by a later
+daily refresh are counted, not silently dropped. Plain
+SUM/COUNTIF/AVERAGE/IF -- no post-2007 functions -- so Excel
+and LibreOffice calculate them identically (src/recalc.py +
+src/checks.py prove the values). Narrative numbers are derived
+from outputs/anomaly_summary.json, never typed.
 
 Run: python3 src/build_workbook.py (after src/analysis.py)
 """
@@ -51,8 +54,8 @@ def print_ready(ws, landscape=False):
     ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
     ws.page_setup.orientation = "landscape" if landscape else "portrait"
     ws.page_setup.paperSize = ws.PAPERSIZE_A4
-    ws.oddFooter.center.text = ("Sargodha General Wholesale (SAMPLE) "
-                                "- P51 - Page &P of &N")
+    ws.oddFooter.center.text = ("P51 KPI Anomaly Detection - "
+                                "Page &P of &N")
 
 
 def main():
@@ -101,7 +104,7 @@ def main():
                    float(r["max_abs_z"]) if r["max_abs_z"] else None,
                    r["worst_kpi"],
                    f'=IF(I{row}="","",--(I{row}>=Thresholds!$B$2))',
-                   f'=--(COUNTIF(Alert_Log!$A$2:$A${a_last},A{row})>0)'])
+                   '=--(COUNTIF(Alert_Log!$A:$A,A%d)>0)' % row])
     d_last = len(scores) + 1
     style_header(ws, 1, len(d_headers))
     ws.freeze_panes = "A2"
@@ -155,41 +158,53 @@ def main():
             ws[f"{col}{row}"].number_format = '0.0000'
     widths(ws, {"A": 20, "B": 7, "C": 7, "D": 7, "E": 7, "F": 9,
                 "G": 15, "H": 13, "I": 20, "J": 17, "K": 19})
-    ws["A7"] = ("Day-level scoring per KPI-day vs planted ground "
-                "truth, 42-day warm-up excluded (690 KPI-days). "
-                "SAMPLE only.")
+    if s.get("scored", True):
+        ws["A7"] = ("Day-level scoring per KPI-day vs planted "
+                    f"ground truth, {s['warmup_days']}-day warm-up "
+                    f"excluded ({s['scored_kpi_days']} KPI-days). "
+                    "SAMPLE only.")
+    else:
+        ws["A7"] = ("UNSCORDED client run: no ground-truth labels, "
+                    "so no precision/recall is claimed. Judge "
+                    "alerts by the Runbook.")
     print_ready(ws, landscape=True)
 
     # ---------- Dashboard ----------
     ws = wb.create_sheet("Dashboard", 0)
     ws["A1"] = "KPI Anomaly Detection & Alerting — Dashboard (SAMPLE)"
     ws["A1"].font = TITLE
-    ws["A2"] = ("Sargodha General Wholesale (fictional) · "
-                f"{s['period'][0]} to {s['period'][1]} · simulated "
-                "alerts only, no email/Slack sent")
+    ws["A2"] = (f"{s['business']}"
+                + (" (fictional)" if s.get("sample") else "")
+                + f" · {s['period'][0]} to {s['period'][1]} · "
+                "simulated alerts only, no email/Slack sent")
+    scored = s.get("scored", True)
     rows = [
-        ("Days of KPI history", f"=COUNTA(Daily_KPI!A2:A{d_last})", '0'),
-        ("Total revenue (PKR)", f"=SUM(Daily_KPI!D2:D{d_last})", PKR),
-        ("Total orders", f"=SUM(Daily_KPI!E2:E{d_last})", PKR),
-        ("Avg daily revenue (PKR)",
-         f"=AVERAGE(Daily_KPI!D2:D{d_last})", PKR),
-        ("Avg returns rate %", f"=AVERAGE(Daily_KPI!G2:G{d_last})", NUM2),
-        ("Avg gross margin %", f"=AVERAGE(Daily_KPI!H2:H{d_last})", NUM2),
-        ("Alerts (robust method)", f"=COUNTA(Alert_Log!A2:A{a_last})", '0'),
-        ("  critical",
-         f'=COUNTIF(Alert_Log!I2:I{a_last},"critical")', '0'),
-        ("  warning",
-         f'=COUNTIF(Alert_Log!I2:I{a_last},"warning")', '0'),
+        ("Days of KPI history", "=COUNT(Daily_KPI!D:D)", '0'),
+        ("Total revenue (PKR)", "=SUM(Daily_KPI!D:D)", PKR),
+        ("Total orders", "=SUM(Daily_KPI!E:E)", PKR),
+        ("Avg daily revenue (PKR)", "=AVERAGE(Daily_KPI!D:D)", PKR),
+        ("Avg returns rate %", "=AVERAGE(Daily_KPI!G:G)", NUM2),
+        ("Avg gross margin %", "=AVERAGE(Daily_KPI!H:H)", NUM2),
+        ("Alerts (robust method)", "=COUNTA(Alert_Log!A:A)-1", '0'),
+        ("  critical", '=COUNTIF(Alert_Log!I:I,"critical")', '0'),
+        ("  warning", '=COUNTIF(Alert_Log!I:I,"warning")', '0'),
         ("Alert days (distinct dates with an alert)",
-         f"=SUM(Daily_KPI!L2:L{d_last})", '0'),
+         "=SUM(Daily_KPI!L:L)", '0'),
         ("Incidents (grouped, gap <= 3d)", s["incidents"], '0'),
         ("Planted events detected",
-         f"{s['events_detected']} of {s['planted_events']}", None),
-        ("Precision (robust, vs ground truth)", "=Evaluation!G2", '0.0000'),
-        ("Recall (robust, vs ground truth)", "=Evaluation!H2", '0.0000'),
-        ("False-alarm rate (robust)", "=Evaluation!I2", '0.0000'),
-        ("False alarms on month-start peaks",
-         s["methods"]["robust_mad_ewma"]["peak_false_alarms"], '0'),
+         f"{s['events_detected']} of {s['planted_events']}"
+         if scored else "unscored (no ground truth)", None),
+        ("Precision (robust, vs ground truth)",
+         "=Evaluation!G2" if scored else "unscored", '0.0000'),
+        ("Recall (robust, vs ground truth)",
+         "=Evaluation!H2" if scored else "unscored", '0.0000'),
+        ("False-alarm rate (robust)",
+         "=Evaluation!I2" if scored else "unscored", '0.0000'),
+        ("False alarms on month-start peaks" if scored else
+         "Revenue/orders alerts on month-start peaks",
+         s["methods"]["robust_mad_ewma"]["peak_false_alarms"]
+         if scored else
+         s["seasonal_peak_revenue_orders_alerts"], '0'),
     ]
     r0 = 4
     for i, (label, val, fmt) in enumerate(rows):
@@ -203,7 +218,7 @@ def main():
     for i, kpi in enumerate(s["alerts_by_kpi"]):
         ws.cell(row=r + 1 + i, column=1, value=kpi)
         ws.cell(row=r + 1 + i, column=2,
-                value=f'=COUNTIF(Alert_Log!B2:B{a_last},"{kpi}")')
+                value=f'=COUNTIF(Alert_Log!B:B,"{kpi}")')
     widths(ws, {"A": 46, "B": 20})
     print_ready(ws)
 
@@ -212,20 +227,25 @@ def main():
     lines = [
         ("P51 — KPI Anomaly Detection & Alerting Pack (SAMPLE)", TITLE),
         ("", None),
-        ("Sargodha General Wholesale is a fictional business. "
-         "180 days of SAMPLE daily KPIs (seed 51) with 7 planted "
+        (f"{s['business']} is a fictional business. "
+         f"{s['days']} days of SAMPLE daily KPIs (seed "
+         f"{s['seed']}) with {s['planted_events']} planted "
          "anomaly events, so every alert can be scored honestly "
-         "against known ground truth.", None),
+         "against known ground truth." if s.get("scored", True)
+         else f"{s['business']}: {s['days']} days of daily KPIs, "
+         "unscored run (no ground-truth labels, no "
+         "precision/recall claimed).", None),
         ("Alerts in this workbook are SIMULATED log rows. No email, "
          "Slack or WhatsApp message was sent.", BOLD),
         ("", None),
-        ("Sheets: Dashboard (live formulas) · Daily_KPI (180 days + "
-         "scores) · Alert_Log (70 alerts) · Evaluation (precision / "
+        (f"Sheets: Dashboard (live formulas) · Daily_KPI "
+         f"({s['days']} days + scores) · Alert_Log "
+         f"({s['alerts_total']} alerts) · Evaluation (precision / "
          "recall vs ground truth, live formulas) · Thresholds · "
          "Runbook (what to do when an alert fires) · Method.", None),
         ("Change Thresholds!B2 (z_warn) and Daily_KPI's live z-rule "
-         "flag updates; the Alert_Log itself is the frozen SAMPLE "
-         "run at z_warn = 3.0.", None),
+         "flag updates; the Alert_Log itself is the frozen run at "
+         f"z_warn = {s['thresholds']['z_warn']}.", None),
         ("Full method, limits and rebuild steps: README.md and "
          "docs/method.md in the repo.", None),
     ]
@@ -241,6 +261,22 @@ def main():
     # ---------- Runbook ----------
     ws = wb.create_sheet("Runbook")
     ws.append(["when", "do this", "why / SAMPLE example"])
+    tuning = read_csv("threshold_tuning_SAMPLE.csv")
+    tune_note = "See the threshold-tuning table before changing."
+    if len(tuning) >= 2:
+        lo_t, chosen_t = tuning[0], tuning[1]
+        tune_note = (
+            f"z_warn {lo_t['z_warn']} would add "
+            f"{int(lo_t['fp']) - int(chosen_t['fp'])} false alarms "
+            f"for {int(lo_t['tp']) - int(chosen_t['tp'])} more true "
+            "detections in this SAMPLE.")
+    peak_note = (
+        f"Robust method: {s['seasonal_peak_revenue_orders_alerts']} "
+        f"revenue/orders alerts on "
+        f"{s['seasonal_peak_days_scored']} scored peak days"
+        + (f"; the fixed +-20% rule false-alarmed "
+           f"{s['methods']['fixed_20pct']['peak_false_alarms']} "
+           "times on peaks." if s.get("scored", True) else "."))
     runbook = [
         ("Critical alert (|z| >= 5 or |EWMA| >= 2.4)",
          "Call the owner/manager now. Check the source system "
@@ -262,14 +298,12 @@ def main():
          "Be suspicious of the rule, not the business: those are "
          "known seasonal patterns the calendar model already "
          "expects. If it fires there, check the data feed.",
-         "Robust method: 0 false alarms on 12 peak days; the "
-         "fixed +-20% rule false-alarmed 22 times on peaks."),
+         peak_note),
         ("No alert but the owner feels something is off",
          "Look at the EWMA column: a rising EWMA below 1.6 is an "
          "early drift signal. Do not lower thresholds on one "
          "feeling; check the tuning table first.",
-         "z_warn 2.5 would add 8 false alarms for 3 more true "
-         "detections in this SAMPLE."),
+         tune_note),
         ("After any confirmed real change",
          "Log cause + date next to the incident, keep the old "
          "thresholds for 2 weeks, then re-tune on the new "
@@ -290,23 +324,37 @@ def main():
     # ---------- Method ----------
     ws = wb.create_sheet("Method")
     method = [
-        "Expected value: OLS calendar model on trailing 84 days "
-        "(day-of-week; trend + month-start for revenue/orders), "
-        "log scale for revenue/orders/AOV. Past data only.",
-        "Robust z: residual vs rolling median / 1.4826*MAD of the "
-        "past 56 residuals, scale floored. Median/MAD resist the "
-        "very outliers being hunted; mean/sd do not.",
-        "EWMA (lambda 0.3) of z clipped to +-3.5 catches slow "
-        "drift and level shift; EWMA-only alerts need today's z "
-        ">= 0.8 same direction, so a one-day spike cannot echo.",
-        "Warning |z|>=3.0 or |EWMA|>=1.6; critical |z|>=5.0 or "
-        "|EWMA|>=2.4. First 42 days warm-up, never scored.",
-        "Scored day-level per KPI-day against planted ground "
-        "truth: precision 0.8857, recall 0.5905, false-alarm "
-        "rate 0.0137. Recall is day-level: a variance/drift "
-        "regime labels many days and no honest detector flags "
-        "every one; all 7 events were detected (delays 0/0/0/0/"
-        "4/0/6 days).",
+        f"Expected value: OLS calendar model on trailing "
+        f"{s['thresholds']['train_win']} days (day-of-week; trend "
+        "+ month-start for revenue/orders), log scale for "
+        "revenue/orders/AOV. Past data only.",
+        "Robust z: residual vs rolling median / 1.4826*MAD of up "
+        f"to {s['thresholds']['scale_win']} past residuals, scale "
+        "floored. Median/MAD resist the very outliers being "
+        "hunted; mean/sd do not.",
+        f"EWMA (lambda {s['thresholds']['ewma_lambda']}) of z "
+        "clipped to +-3.5 catches slow drift and level shift; "
+        "EWMA-only alerts need today's z >= 0.8 same direction, "
+        "so a one-day spike cannot echo.",
+        f"Warning |z|>={s['thresholds']['z_warn']} or |EWMA|>="
+        f"{s['thresholds']['ewma_warn']}; critical |z|>="
+        f"{s['thresholds']['z_crit']} or |EWMA|>="
+        f"{s['thresholds']['ewma_crit']}. First "
+        f"{s['warmup_days']} days warm-up, never scored.",
+        (f"Scored day-level per KPI-day against planted ground "
+         f"truth: precision "
+         f"{s['methods']['robust_mad_ewma']['precision']:.4f}, "
+         f"recall {s['methods']['robust_mad_ewma']['recall']:.4f}, "
+         f"false-alarm rate "
+         f"{s['methods']['robust_mad_ewma']['false_alarm_rate']:.4f}. "
+         "Recall is day-level: a variance/drift regime labels "
+         "many days and no honest detector flags every one; "
+         f"{s['events_detected']} of {s['planted_events']} events "
+         "were detected (delays "
+         + "/".join(str(e["detection_delay_days"])
+                    for e in s["events"]) + " days).")
+        if s.get("scored", True) else
+        "Unscored run: no ground truth, no precision/recall.",
         "Limits: SAMPLE synthetic data; thresholds tuned on this "
         "SAMPLE must be re-tuned on real history; correlated "
         "KPIs (revenue = orders x AOV) can double-alert one "

@@ -48,7 +48,12 @@ def main():
              f"-env:UserInstallation=file://{profile}",
              "--convert-to", "xlsx", "--outdir", str(RECALC_DIR),
              str(WORKBOOK)],
-            check=True, capture_output=True, text=True)
+            check=True, capture_output=True, text=True,
+            timeout=300)
+    except subprocess.TimeoutExpired:
+        print("LibreOffice recalc timed out after 300s; no recalc "
+              "copy was verified.")
+        sys.exit(1)
     except subprocess.CalledProcessError as e:
         print("LibreOffice recalc failed:")
         print(e.stdout)

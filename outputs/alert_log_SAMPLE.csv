@@ -67,5 +67,5 @@ date,kpi,value,expected,deviation,deviation_unit,robust_z,ewma_z,severity,rule_f
 2026-11-08,returns_rate_pct,4.75,2.67,2.08,pp,1.817,2.114,warning,ewma,returns_rate_pct-5,E7,SIMULATED alert (no email/Slack sent) - check in morning review
 2026-11-09,returns_rate_pct,4.49,2.55,1.94,pp,1.518,1.935,warning,ewma,returns_rate_pct-5,E7,SIMULATED alert (no email/Slack sent) - check in morning review
 2026-11-10,returns_rate_pct,4.47,2.51,1.96,pp,1.385,1.77,warning,ewma,returns_rate_pct-5,E7,SIMULATED alert (no email/Slack sent) - check in morning review
-2026-11-11,returns_rate_pct,4.6,2.61,1.99,pp,1.405,1.66,warning,ewma,returns_rate_pct-5,E7,SIMULATED alert (no email/Slack sent) - check in morning review
+2026-11-11,returns_rate_pct,4.6,2.6,1.99,pp,1.405,1.66,warning,ewma,returns_rate_pct-5,E7,SIMULATED alert (no email/Slack sent) - check in morning review
 2026-11-27,orders,166.0,199.51,-16.8,%,-3.368,-0.918,warning,robust_z,orders-3,none,SIMULATED alert (no email/Slack sent) - check in morning review

@@ -6,18 +6,20 @@
 CREATE TABLE daily_kpi (
     date                TEXT PRIMARY KEY,   -- ISO YYYY-MM-DD
     day_of_week         TEXT NOT NULL,      -- Mon..Sun
-    revenue_pkr         REAL NOT NULL CHECK (revenue_pkr >= 0),
-    orders              INTEGER NOT NULL CHECK (orders >= 0),
-    aov_pkr             REAL NOT NULL CHECK (aov_pkr >= 0),
-    returns_rate_pct    REAL NOT NULL,
-    gross_margin_pct    REAL NOT NULL,
+    revenue_pkr         REAL NOT NULL CHECK (revenue_pkr > 0),
+    orders              INTEGER NOT NULL CHECK (orders > 0),
+    aov_pkr             REAL NOT NULL CHECK (aov_pkr > 0),
+    returns_rate_pct    REAL NOT NULL CHECK (returns_rate_pct >= 0),
+    gross_margin_pct    REAL NOT NULL CHECK (gross_margin_pct <= 100),
     is_month_start_peak INTEGER NOT NULL CHECK (is_month_start_peak IN (0, 1))
 );
 
 CREATE TABLE alerts (
     alert_id        INTEGER PRIMARY KEY,
     date            TEXT NOT NULL REFERENCES daily_kpi (date),
-    kpi             TEXT NOT NULL,
+    kpi             TEXT NOT NULL CHECK (kpi IN
+                        ('revenue_pkr', 'orders', 'aov_pkr',
+                         'returns_rate_pct', 'gross_margin_pct')),
     value           REAL NOT NULL,
     expected        REAL NOT NULL,
     deviation       REAL NOT NULL,          -- % for money/count KPIs, pp for rates
@@ -41,7 +43,10 @@ CREATE TABLE thresholds (
 -- by the runbook, not by labels.
 CREATE TABLE ground_truth_labels (
     date                TEXT NOT NULL,
-    kpi                 TEXT NOT NULL,
+    kpi                 TEXT NOT NULL CHECK (kpi IN
+                            ('revenue_pkr', 'orders', 'aov_pkr',
+                             'returns_rate_pct',
+                             'gross_margin_pct')),
     is_anomaly          INTEGER NOT NULL CHECK (is_anomaly IN (0, 1)),
     event_id            TEXT NOT NULL DEFAULT '',
     is_month_start_peak INTEGER NOT NULL CHECK (is_month_start_peak IN (0, 1)),

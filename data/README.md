@@ -11,13 +11,13 @@ aids and are never present for a client.
 | Column | Type | Meaning |
 |---|---|---|
 | `date` | ISO date | Business day |
-| `day_of_week` | Mon..Sun | Calendar day (Sunday near-closed, Friday half day) |
+| `day_of_week` | Mon..Sun | Calendar day (Sunday near-closed, Friday half day; derived from `date` on load, may be omitted) |
 | `revenue_pkr` | PKR/day | Daily revenue, rounded to nearest PKR 10 |
 | `orders` | count/day | Orders/invoices that day |
-| `aov_pkr` | PKR | Average order value = revenue / orders |
+| `aov_pkr` | PKR | Average order value = revenue / orders (may be omitted on client files; derived. If supplied it must match revenue/orders) |
 | `returns_rate_pct` | % | Returned value as % of revenue |
 | `gross_margin_pct` | % | Gross margin % for the day |
-| `is_month_start_peak` | 0/1 | 1 on the 1st–3rd (salary-week peak, +22% orders, NORMAL — must not alert) |
+| `is_month_start_peak` | 0/1 | 1 on the 1st–3rd (salary-week peak, +22% orders, NORMAL — must not alert; derived from `date` on load, may be omitted) |
 
 ## `raw/ground_truth_events_SAMPLE.csv` — 7 planted events
 
@@ -40,6 +40,10 @@ Built by `src/build_db.py` from `data/schema.sql`: tables
 `daily_kpi` (180), `alerts` (70), `thresholds` (8),
 `ground_truth_labels` (900); views `v_alert_counts`,
 `v_dow_profile`. Rebuildable at any time; never uploaded.
+Inputs are validated first and the DB is built in a temp file
+then atomically replaced, so a bad input never destroys the
+previous good database. On an unscored client run the labels
+table is empty.
 
 ## Outputs (see README "What is inside")
 

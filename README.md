@@ -73,7 +73,8 @@ on month-start peak days**.
   precision *and* recall simultaneously.
 - **Seasonal peaks do not alert.** 12 scored month-start peak
   days × revenue/orders: **0 alerts**. The calendar model expects
-  the +22% salary-week uplift, so it is not a surprise.
+  the salary-week uplift (planted +22%; observed peak average
+  272.7 orders vs 224.7 normal), so it is not a surprise.
 - **Threshold tuning is a table, not a guess.** Warning |z| = 2.5
   → 81 alerts, precision 0.8025, recall 0.6190. |z| = 3.0
   (chosen) → 70 alerts, 0.8857 / 0.5905. |z| = 3.5 → 62 alerts,
@@ -95,10 +96,11 @@ identical whether or not later days exist):
    spike must not contaminate its weekday dummy and echo a
    week later). Log scale for revenue/orders/AOV, raw
    percentage points for returns/margin.
-2. **Robust z-score.** Residual vs the rolling median of the past
-   56 residuals, scaled by 1.4826 × rolling MAD (floored so a
-   quiet stretch cannot make z explode). Median/MAD resist the
-   very outliers being hunted; mean/sd do not.
+2. **Robust z-score.** Residual vs the rolling median of up to
+   56 past residuals (22 available on the first scored day),
+   scaled by 1.4826 × rolling MAD (floored so a quiet stretch
+   cannot make z explode). Median/MAD resist the very outliers
+   being hunted; mean/sd do not.
 3. **EWMA for drift/shift.** EWMA (λ = 0.3) of z clipped to
    ±3.5. An EWMA-only alert also needs today's |z| ≥ 0.8 in the
    same direction, so a one-day spike cannot echo into alerts
@@ -125,9 +127,12 @@ source system first; warning → morning review; same KPI warning
 workbook Runbook sheet.
 
 **Limits, stated upfront:** SAMPLE synthetic data — planted
-anomalies are cleaner than real ones, and thresholds tuned here
-must be re-tuned on the client's own history (≥ 6 weeks warm-up,
-ideally 6+ months, including their own peak season). Revenue =
+anomalies are cleaner than real ones. The recommended thresholds
+were selected from the tuning table on this same SAMPLE, so the
+precision/recall above is **in-sample**, not a promise on new
+data; thresholds must be re-tuned on the client's own history
+(≥ 6 weeks warm-up, ideally 6+ months, including their own
+peak season). Revenue =
 orders × AOV, so one event can alert two KPIs; incidents group
 those. The detector adapts to a permanent level shift within
 ~3 weeks by design — the runbook re-baseline step makes that
@@ -156,7 +161,7 @@ longer than 6/4 days. No real alert channel is wired up.
 | `src/build_db.py` | Schema → validated SQLite load |
 | `src/build_charts.py` / `build_workbook.py` / `build_report.py` | 4 charts; workbook with live formulas; PDF report |
 | `src/recalc.py` | Recalculates the workbook in LibreOffice (headless) |
-| `src/checks.py` | Verification suite — independent recompute incl. no-lookahead truncation test, SQL values, workbook recalc, PDF, README |
+| `src/checks.py` | Verification suite — independent recompute incl. no-lookahead truncation test, input-validation and client-mode regressions, SQL values, workbook recalc, PDF, README |
 | `src/run_all.py` | One-command rebuild + checks |
 | `requirements.txt` | Pinned: `openpyxl==3.1.2`, `reportlab==5.0.1`, `matplotlib==3.8.4`, `numpy==1.26.4` (Python 3.12) |
 
@@ -178,7 +183,21 @@ python3 src/run_all.py --skip-generate   # client file already in data/raw
 ```
 
 Never run the default rebuild on real client data: the first step
-regenerates the SAMPLE CSVs and would overwrite them. On a real
-deployment the ground-truth files do not exist; thresholds are
-tuned on the client's history and alerts are judged by the
-runbook (see `docs/method.md`).
+regenerates the SAMPLE CSVs and would overwrite them. Unknown
+arguments to `run_all.py` are an error, so a mistyped
+`--skip-generate` cannot do that by accident.
+
+Client mode (`--skip-generate`): put the client's daily file at
+`data/raw/daily_kpi_SAMPLE.csv` (same columns; `aov_pkr`,
+`day_of_week`, `is_month_start_peak` may be omitted and are
+derived) and remove both ground-truth files. The detector,
+database, series/control charts and workbook regenerate as an
+**unscored** run — no precision/recall is claimed, the PDF
+report and evaluation/tuning tables (the scored SAMPLE
+deliverable) are not regenerated, and alerts are judged by the
+runbook. Input is validated before anything is written: one row
+per business day (closed days omitted, never zero rows),
+revenue/orders/AOV positive and finite, no duplicate dates,
+AOV must equal revenue/orders when supplied. A stale or
+half-present ground-truth pair is a loud error, never scored
+against by accident. See `docs/method.md` §7.

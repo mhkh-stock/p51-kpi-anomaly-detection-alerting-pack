@@ -5,6 +5,7 @@ Run: python3 src/build_report.py (after analysis + charts)
 """
 import csv
 import json
+import sys
 from pathlib import Path
 
 from reportlab.lib import colors
@@ -56,6 +57,12 @@ def styled_table(data, widths):
 def main():
     s = json.loads((OUT / "anomaly_summary.json").read_text(
         encoding="utf-8"))
+    if not s.get("scored", True):
+        print("FAIL: the PDF report is the scored SAMPLE "
+              "deliverable; this is an unscored client run with "
+              "no ground truth, so no report was written (the "
+              "previous PDF is untouched).", file=sys.stderr)
+        raise SystemExit(1)
     evaluation = read_csv("evaluation_SAMPLE.csv")
     tuning = read_csv("threshold_tuning_SAMPLE.csv")
     m = s["methods"]["robust_mad_ewma"]
@@ -74,7 +81,8 @@ def main():
             "A daily KPI watch that knows what a normal Sunday, "
             "Friday and month-start salary-week peak look like, so "
             "it only alerts when something is genuinely off. "
-            "Seven anomaly events were planted in the SAMPLE data "
+            f"{s['planted_events']} anomaly events were planted in "
+            "the SAMPLE data "
             "(spike, discount-day margin dip, bad-batch returns "
             "spike, outage drop, variance increase, margin level "
             "shift, slow returns drift), so detection quality is "
@@ -115,14 +123,19 @@ def main():
     story += [
         Spacer(1, 3 * mm),
         Paragraph(
-            "Single-day events and the level shift alert the same "
-            "day; the variance increase takes 4 days (individual "
-            "days still look plausible — it is the spread that "
-            "changed) and the slow returns drift 6 days (EWMA "
-            "accumulates small daily excesses). Day-level recall "
-            "is 0.5905 because regime events label many days and "
-            "no honest detector flags every day of a drift or a "
-            "variance regime; event-level detection is 7 of 7.", body),
+            "Delays by event (days): "
+            + ", ".join(f"{e['event_id']} {e['event_type']} "
+                        f"{e['detection_delay_days']}"
+                        for e in s["events"])
+            + ". Single-day events alert fast; a variance increase "
+            "and a slow drift take longer because individual days "
+            "still look plausible — it is the spread / the "
+            "accumulated EWMA that changes. Day-level recall is "
+            f"{m['recall']:.4f} because regime events label many "
+            "days and no honest detector flags every day of a "
+            "drift or a variance regime; event-level detection "
+            f"is {s['events_detected']} of {s['planted_events']}.",
+            body),
         Paragraph("Why not a simple rule?", h2),
     ]
     data = [["Method", "TP", "FP", "FN", "Precision", "Recall",
@@ -142,13 +155,20 @@ def main():
     story += [
         Spacer(1, 3 * mm),
         Paragraph(
-            "The fixed ±20% rule false-alarms 147 times — 22 on "
-            "month-start peaks and 37 on Sundays, i.e. it cries "
-            "wolf on the calendar. Mean ±2sd still false-alarms "
-            "on 6 Sundays. Mean ±3sd never false-alarms but its "
+            f"The fixed ±20% rule false-alarms "
+            f"{s['methods']['fixed_20pct']['fp']} times — "
+            f"{s['methods']['fixed_20pct']['peak_false_alarms']} "
+            "on month-start peaks and "
+            f"{s['methods']['fixed_20pct']['sunday_false_alarms']} "
+            "on Sundays, i.e. it cries wolf on the calendar. "
+            "Mean ±2sd still false-alarms on "
+            f"{s['methods']['mean_2sd']['sunday_false_alarms']} "
+            "Sundays. Mean ±3sd false-alarms "
+            f"{s['methods']['mean_3sd']['fp']} times but its "
             "band is so wide (seasonality inflates the sd) that "
-            "recall collapses to 0.0952 — it misses the drift, "
-            "the shift and most of everything else. The robust "
+            f"recall is {s['methods']['mean_3sd']['recall']:.4f} "
+            "— it misses the drift, the shift and most of "
+            "everything else. The robust "
             "method removes the calendar first, then judges the "
             "residual with median/MAD, which the outliers "
             "themselves cannot inflate.", body),
@@ -169,12 +189,20 @@ def main():
     story += [
         Spacer(1, 3 * mm),
         Paragraph(
-            "Recommended: warning |z| &gt;= 3.0 or |EWMA| &gt;= "
-            "1.6; critical |z| &gt;= 5.0 or |EWMA| &gt;= 2.4. "
-            "z = 3.5 is the low-noise option (4 false alarms "
-            "instead of 8, four fewer true detections); z = 2.5 "
-            "buys recall with 16 false alarms — alert fatigue "
-            "territory. Re-tune on real history before trusting "
+            f"Recommended: warning |z| &gt;= "
+            f"{s['thresholds']['z_warn']} or |EWMA| &gt;= "
+            f"{s['thresholds']['ewma_warn']}; critical |z| &gt;= "
+            f"{s['thresholds']['z_crit']} or |EWMA| &gt;= "
+            f"{s['thresholds']['ewma_crit']}. The next stricter "
+            f"row (z = {tuning[2]['z_warn']}) is the low-noise "
+            f"option ({tuning[2]['fp']} false alarms instead of "
+            f"{tuning[1]['fp']}, "
+            f"{int(tuning[1]['tp']) - int(tuning[2]['tp'])} fewer "
+            f"true detections); z = {tuning[0]['z_warn']} buys "
+            f"recall with {tuning[0]['fp']} false alarms — alert "
+            "fatigue territory. These thresholds were selected on "
+            "this same SAMPLE, so the precision/recall above is "
+            "in-sample: re-tune on real history before trusting "
             "any of these numbers.", body),
         Image(str(OUT / "threshold_tuning.png"), width=150 * mm,
               height=79 * mm),

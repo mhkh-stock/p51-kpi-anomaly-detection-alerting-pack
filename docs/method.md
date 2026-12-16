@@ -47,8 +47,9 @@ For each KPI independently, for day *t*, using **only days < t**:
    leakage. Fitted from day 20 so residuals exist for scaling;
    alerts start after the 42-day warm-up.
 2. **Robust z.** `z = (residual − median) / max(1.4826·MAD, floor)`
-   where median/MAD are over the past 56 residuals (one-step
-   residuals only, each computed from its own past). Floor:
+   where median/MAD are over up to 56 past residuals (one-step
+   residuals only, each computed from its own past; 22 are
+   available on the first scored day). Floor:
    0.03 log units / 0.15pp, so a quiet stretch cannot make z
    explode. 1.4826 makes MAD a consistent σ estimate under
    normality, so z is comparable to a classical z-score.
@@ -82,7 +83,7 @@ ignoring the calendar is a number, not an opinion.
   FP/(FP+TN). Peak/Sunday false alarms counted separately.
 - **Detection delay:** first alert day on any labelled KPI inside
   the event's label window minus the event start day.
-- **Why recall is ~0.54 and that is honest:** regime events
+- **Why recall is 0.5905 and that is honest:** regime events
   (E5/E6/E7) label 99 of the 105 anomaly KPI-days. A drift's
   early days are genuinely indistinguishable from noise, and a
   variance regime contains many normal-looking days. Flagging
@@ -106,6 +107,10 @@ Tuning (warning |z|, EWMA fixed 1.6): 2.5 → P 0.8025 / R 0.6190;
 (low-noise option); 4.0 → 0.9483 / 0.5238; 5.0 → 0.9818 / 0.5143.
 Chosen 3.0 because a warning tier exists to be early; a client
 who hates false alarms should take 3.5 and lose almost nothing.
+Honesty note: the threshold was selected from this table on the
+same SAMPLE it is scored on, so 0.8857 / 0.5905 is an in-sample
+result. It shows the method and the trade-off shape; it is not
+an out-of-sample promise (see §7–8).
 
 ## 6. Alert runbook
 
@@ -123,7 +128,35 @@ deployment critical = immediate message, warning = morning
 digest, one message per incident with updates, never one message
 per alert day.
 
-## 7. Re-tuning on real client data
+## 7. Input contract and client (unscored) mode
+
+Validated before anything is written; violations fail with one
+line naming the file/line/column, and existing outputs and the
+database are left untouched:
+
+- One row per business day, ISO dates, no duplicates; rows may
+  arrive unsorted (sorted on load). **Closed days are omitted**
+  — calendar offsets handle gaps. A zero revenue/orders row is
+  rejected: on an open day that is a data-feed failure, and the
+  log-scale model cannot score it honestly.
+- Revenue, orders and AOV positive and finite (`nan`/`inf`/
+  blank/garbage rejected; thousands commas accepted); orders a
+  whole count; returns ≥ 0; margin ≤ 100.
+- `aov_pkr`, `day_of_week`, `is_month_start_peak` may be omitted
+  and are derived from the date and revenue/orders. A supplied
+  AOV that disagrees with revenue/orders is an error, not
+  silently used. Unknown extra columns are an error, not
+  silently dropped.
+- At least 43 calendar days / 35 rows (42-day warm-up plus
+  scored days); below that the honest answer is "collect more
+  history first".
+- Ground truth is a pair: both files present and exactly
+  covering the daily file = scored SAMPLE mode; both absent =
+  unscored client mode (alerts/scores/workbook, no
+  precision/recall claimed, PDF/evaluation not regenerated);
+  one present, stale dates, or partial coverage = loud error.
+
+## 8. Re-tuning on real client data
 
 1. Need ≥ 6 weeks history to start (42-day warm-up), 6+ months
    to tune well; include the client's peak season or say plainly
@@ -142,11 +175,12 @@ per alert day.
    false-alarm rate, not just precision — alert fatigue kills
    these systems, not missed spikes.
 
-## 8. Limits
+## 9. Limits
 
 Synthetic SAMPLE; planted anomalies are cleaner than real ones
 (real outages come with partial data, real drifts wobble).
-Thresholds are tuned on this SAMPLE. The calendar model is
+Thresholds are tuned on this SAMPLE and the headline
+precision/recall is in-sample. The calendar model is
 linear and will miss interactions (e.g. peak × weekday) and
 annual seasonality with < 1 year of data. Adaptation to a level
 shift (~3 weeks) is by design and depends on the runbook

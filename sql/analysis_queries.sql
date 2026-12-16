@@ -27,9 +27,11 @@ SELECT is_month_start_peak,
 FROM daily_kpi
 GROUP BY is_month_start_peak;
 
--- Q4: rolling 7d / 28d revenue mean and 28d rolling std-dev
--- (past-only windows: ROWS BETWEEN n PRECEDING AND 1 PRECEDING,
--- so today never leaks into its own baseline; std via
+-- Q4: rolling 7-observation / 28-observation revenue mean and
+-- 28-observation rolling std-dev (past-only windows: ROWS
+-- BETWEEN n PRECEDING AND 1 PRECEDING, so today never leaks
+-- into its own baseline; rows are business days, closed days
+-- omitted; std via
 -- sqrt(E[x^2] - E[x]^2) because SQLite has no STDDEV)
 SELECT date, revenue_pkr,
        ROUND(AVG(revenue_pkr) OVER w7) AS rev_mean_prior7,
@@ -43,7 +45,11 @@ WINDOW w7  AS (ORDER BY date ROWS BETWEEN 7 PRECEDING AND 1 PRECEDING),
 ORDER BY date;
 
 -- Q5: naive mean +- 2sd rule in pure SQL (revenue only) --
--- count its alerts; compare with the robust method in the README
+-- count its alerts over the SAME scored range as the robust
+-- method (after the 42-day warm-up); compare with the README.
+-- Note SQL sd here is population sd (sqrt(E[x^2]-E[x]^2));
+-- src/analysis.py naive rules use sample sd, so counts can
+-- differ by a borderline day.
 WITH base AS (
     SELECT date, revenue_pkr,
            AVG(revenue_pkr) OVER w AS m,
@@ -56,7 +62,10 @@ WITH base AS (
 )
 SELECT COUNT(*) AS naive_2sd_revenue_alerts
 FROM base
-WHERE n_prior = 28 AND ABS(revenue_pkr - m) > 2 * sd;
+WHERE n_prior = 28 AND ABS(revenue_pkr - m) > 2 * sd
+  AND date >= (SELECT MIN(date) FROM daily_kpi
+               WHERE date > (SELECT date FROM daily_kpi
+                             ORDER BY date LIMIT 1 OFFSET 41));
 
 -- Q6: alert counts by KPI and severity (robust method)
 SELECT kpi, severity, alerts
@@ -101,8 +110,10 @@ FROM scored;
 
 -- Q10: false alarms on month-start peak days and Sundays
 -- (robust method; SAMPLE ground truth says these are normal)
-SELECT SUM(l.is_month_start_peak) AS peak_false_alarms,
-       SUM(strftime('%w', a.date) = '0') AS sunday_false_alarms,
+SELECT COALESCE(SUM(l.is_month_start_peak), 0)
+           AS peak_false_alarms,
+       COALESCE(SUM(strftime('%w', a.date) = '0'), 0)
+           AS sunday_false_alarms,
        COUNT(*) AS total_false_alarms
 FROM alerts a
 JOIN ground_truth_labels l ON l.date = a.date AND l.kpi = a.kpi

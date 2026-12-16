@@ -1,6 +1,7 @@
 {
   "business": "Sargodha General Wholesale",
   "sample": true,
+  "scored": true,
   "seed": 51,
   "period": [
     "2026-06-01",
